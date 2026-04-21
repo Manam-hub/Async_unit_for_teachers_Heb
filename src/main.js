@@ -321,7 +321,6 @@ function renderHome() {
     <section class="hero">
       <article class="card hero-panel">
         <div class="card-content">
-          <span class="hero-kicker">Hebrew + RTL First</span>
           <h2>בנו יחידות לימוד עצמאיות, מודולריות ומוטמעות בתוך ה-LMS</h2>
           <p>
             כל יחידה מורכבת ממקטעים גמישים: בלוקי מידע, שאלות פתוחות ושאלות רב-ברירה. 
@@ -330,24 +329,6 @@ function renderHome() {
           <div class="action-row no-print">
             <button class="btn btn-primary" data-nav="/author">כניסה לפורטל מרצה</button>
             <button class="btn btn-soft" data-action="create-unit">יצירת יחידה חדשה</button>
-          </div>
-          <div class="hero-grid">
-            <div class="stat-box">
-              <strong>RTL</strong>
-              <span>יישור, ניווט, הדפסה ו-PDF מותאמים לעברית.</span>
-            </div>
-            <div class="stat-box">
-              <strong>Firebase</strong>
-              <span>אחסון גרסאות, ניסיונות ותשובות בזמן אמת.</span>
-            </div>
-            <div class="stat-box">
-              <strong>GAS</strong>
-              <span>ייצוא קנוני ל-PDF ושילוב ב-Drive/Sheets.</span>
-            </div>
-            <div class="stat-box">
-              <strong>LMS</strong>
-              <span>מותאם להטמעה בתוך Moodle ו-Google Sites.</span>
-            </div>
           </div>
         </div>
       </article>
