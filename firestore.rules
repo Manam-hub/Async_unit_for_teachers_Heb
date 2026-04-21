@@ -23,13 +23,14 @@ service cloud.firestore {
         && request.resource.data.learnerName is string
         && request.resource.data.learnerEmail is string;
 
-      allow read: if resource.data.attemptToken == attemptId;
+      allow read: if resource == null || resource.data.attemptToken == attemptId;
       allow update: if resource.data.attemptToken == attemptId
         && resource.data.status == 'active';
     }
 
     match /attempts/{attemptId}/segmentResponses/{segmentId} {
-      allow read, create, update: if get(/databases/$(database)/documents/attempts/$(attemptId)).data.attemptToken == attemptId
+      allow read: if get(/databases/$(database)/documents/attempts/$(attemptId)).data.attemptToken == attemptId;
+      allow create, update: if get(/databases/$(database)/documents/attempts/$(attemptId)).data.attemptToken == attemptId
         && get(/databases/$(database)/documents/attempts/$(attemptId)).data.status == 'active';
     }
   }

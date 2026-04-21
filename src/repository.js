@@ -312,22 +312,18 @@ async function createFirebaseRepository(config) {
       return snapshot.exists() ? mapDoc(snapshot) : null;
     },
     async createOrResumeAttempt({ versionId, learnerName, learnerEmail }) {
-      const emailKey = normalizeEmail(learnerEmail);
-      const snapshot = await firestoreModule.getDocs(
-        firestoreModule.query(
-          firestoreModule.collection(db, "attempts"),
-          firestoreModule.where("learnerEmailKey", "==", emailKey)
-        )
-      );
-      const existing = snapshot.docs
-        .map(mapDoc)
-        .find((attempt) => attempt.unitVersionId === versionId && attempt.status === "active");
-      if (existing) {
-        return existing;
-      }
       const attempt = createAttempt(versionId, learnerName, learnerEmail);
-      attempt.attemptToken = attempt.id;
-      await firestoreModule.setDoc(firestoreModule.doc(db, "attempts", attempt.id), attempt);
+      const attemptId = `attempt_${attempt.resumeKey}`;
+      const attemptRef = firestoreModule.doc(db, "attempts", attemptId);
+      const existingSnapshot = await firestoreModule.getDoc(attemptRef);
+
+      if (existingSnapshot.exists()) {
+        return mapDoc(existingSnapshot);
+      }
+
+      attempt.id = attemptId;
+      attempt.attemptToken = attemptId;
+      await firestoreModule.setDoc(attemptRef, attempt);
       return attempt;
     },
     async getAttempt(attemptId) {
