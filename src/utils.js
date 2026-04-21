@@ -23,6 +23,15 @@ export function moveItem(list, fromIndex, toIndex) {
   return next;
 }
 
+export function shuffleArray(list) {
+  const next = [...list];
+  for (let index = next.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
+  }
+  return next;
+}
+
 export function formatDateTime(value) {
   if (!value) return "לא זמין";
   return new Intl.DateTimeFormat("he-IL", {

@@ -159,6 +159,7 @@ function createLocalRepository(config) {
         segmentId,
         answers: cloneDeep(response?.answers || {}),
         checks: cloneDeep(response?.checks || {}),
+        optionOrders: cloneDeep(response?.optionOrders || {}),
         updatedAt: new Date().toISOString()
       };
       attempts[index].segmentResponses = attempts[index].segmentResponses || {};
@@ -186,7 +187,7 @@ function createLocalRepository(config) {
       return {
         ok: true,
         mode: "demo",
-        message: "אין URL של Apps Script, לכן הייצוא השרת־צד פועל כרגע במצב הדגמה בלבד."
+        message: "אין כרגע חיבור ל-Apps Script, לכן ייצוא ה-PDF זמין דרך הדפדפן בלבד."
       };
     },
     async finalizeSubmission(payload) {
@@ -196,7 +197,7 @@ function createLocalRepository(config) {
       return {
         ok: true,
         mode: "demo",
-        message: "ההגשה נשמרה מקומית. להפקת PDF קנוני יש להגדיר Apps Script."
+        message: "ההגשה נשמרה מקומית. אם תרצו לשמור גם PDF ב-Google Drive, צריך להגדיר Apps Script."
       };
     }
   };
@@ -347,6 +348,7 @@ async function createFirebaseRepository(config) {
         segmentId,
         answers: cloneDeep(response?.answers || {}),
         checks: cloneDeep(response?.checks || {}),
+        optionOrders: cloneDeep(response?.optionOrders || {}),
         updatedAt: new Date().toISOString()
       };
       await firestoreModule.setDoc(

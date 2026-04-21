@@ -18,6 +18,7 @@ import {
   formatDateTime,
   moveItem,
   sanitizeRichText,
+  shuffleArray,
   syncEmbedHeight
 } from "./utils.js";
 
@@ -144,6 +145,7 @@ async function handleRouteChange() {
           if (cachedAttempt && cachedAttempt.unitVersionId === state.currentVersion.id) {
             state.currentAttempt = cachedAttempt;
             state.segmentResponses = await state.repo.getSegmentResponses(cachedAttempt.id);
+            await ensureMcqOptionOrdersForCurrentVersion();
             state.currentSegmentIndex = findFirstIncompleteSegment(state.currentVersion, state.segmentResponses);
           } else {
             clearCachedAttemptId(state.currentVersion.id);
@@ -162,6 +164,7 @@ async function handleRouteChange() {
       } else {
         state.currentVersion = await state.repo.getPublishedUnit(state.currentAttempt.unitVersionId);
         state.segmentResponses = await state.repo.getSegmentResponses(state.currentAttempt.id);
+        await ensureMcqOptionOrdersForCurrentVersion();
         cacheAttemptId(state.currentAttempt.unitVersionId, state.currentAttempt.id);
       }
     }
@@ -217,7 +220,7 @@ function render() {
             <div class="card-content">
               <div class="spinner" aria-hidden="true"></div>
               <h2>טוען את סביבת העבודה</h2>
-              <p class="muted">המערכת בונה כרגע את המסך המתאים בעברית ו-RTL.</p>
+              <p class="muted">המערכת מכינה את מסך העבודה.</p>
             </div>
           </div>
         </div>
@@ -246,10 +249,10 @@ function renderTopbar(studentMode) {
   return `
     <header class="topbar ${studentMode ? "no-print" : ""}">
       <div class="brand">
-        <div class="brand-mark">RTL</div>
+        <div class="brand-mark" aria-hidden="true"></div>
         <div class="brand-copy">
           <h1>בונה יחידות לימוד אסינכרוניות</h1>
-          <p>פורטל מרצים וקובץ סטודנטים ליחידה אסינכרונית.</p>
+          <p>פורטל מרצים וממשק סטודנטים ליחידה אסינכרונית.</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -346,7 +349,7 @@ function renderHome() {
             </article>
             <article class="feature-card">
               <strong>ייצוא והגשה</strong>
-              <span class="muted">PDF בדפדפן וקריאה ל-Apps Script להפקת PDF קנוני.</span>
+              <span class="muted">ייצוא PDF והשלמת הגשה מסודרת לסטודנט ולמרצה.</span>
             </article>
           </div>
         </div>
@@ -490,8 +493,8 @@ function renderAuthorEditor() {
                 </span>
                 <span class="status-badge">${state.currentUnit.segments.length} מקטעים</span>
               </div>
-              <h2>עורך יחידה בעברית</h2>
-              <p class="muted">כאן בונים את מבנה היחידה, שומרים טיוטה, ומייצרים גרסה קפואה לסטודנטים.</p>
+              <h2>עריכת יחידה</h2>
+              <p class="muted">כאן בונים את מבנה היחידה, שומרים טיוטה, ומייצרים גרסה לסטודנטים.<br>בהצלחה! שרון חנם.</p>
             </div>
             <div class="inline-actions no-print">
               <button class="btn btn-soft" data-action="toggle-preview">
@@ -558,7 +561,7 @@ function renderAuthorEditor() {
                 <article class="card">
                   <div class="card-content">
                     <h3>תצוגה מקדימה לסטודנט</h3>
-                    <p class="muted">התצוגה הזו משתמשת בטיוטה הנוכחית, כולל עברית, RTL וסדר הרכיבים.</p>
+                    <p class="muted">התצוגה הזו משתמשת בטיוטה הנוכחית ובסדר הרכיבים כפי שיופיעו לסטודנט.</p>
                     ${renderStudentPreview(state.currentUnit)}
                   </div>
                 </article>
@@ -871,7 +874,7 @@ function renderStudentUnit() {
             <button class="btn" data-action="next-student-segment" ${
               state.currentSegmentIndex === state.currentVersion.segments.length - 1 ? "disabled" : ""
             }>מקטע הבא</button>
-            <button class="btn btn-soft" data-nav="/attempt/${state.currentAttempt.id}/review">תצוגת הגשה ו-PDF</button>
+            <button class="btn btn-soft" data-nav="/attempt/${state.currentAttempt.id}/review">תצוגת הגשה וייצוא PDF</button>
           </div>
         </div>
       </article>
@@ -914,26 +917,27 @@ function renderStudentBlock(block, segmentId, answers, readOnly) {
     Number.isInteger(block.correctOptionIndex) &&
     block.correctOptionIndex >= 0 &&
     block.correctOptionIndex < (block.options || []).length;
+  const optionOrder = getOptionOrderForBlock(segmentId, block);
 
   return `
     <div class="block-card">
       <div class="card-content">
         <p class="prompt">${escapeHtml(block.prompt || "")}${block.required ? " *" : ""}</p>
         <div class="mcq-group">
-          ${block.options
+          ${optionOrder
             .map(
-              (option, optionIndex) => `
+              (originalIndex) => `
                 <label class="radio-row">
                   <input
                     type="radio"
                     name="block_${block.id}"
-                    value="${optionIndex}"
+                    value="${originalIndex}"
                     data-response-segment-id="${segmentId}"
                     data-response-block-id="${block.id}"
-                    ${String(responseAnswers[block.id] ?? "") === String(optionIndex) ? "checked" : ""}
+                    ${String(responseAnswers[block.id] ?? "") === String(originalIndex) ? "checked" : ""}
                     ${readOnly ? "disabled" : ""}
                   />
-                  <span>${escapeHtml(option)}</span>
+                  <span>${escapeHtml(block.options[originalIndex])}</span>
                 </label>
               `
             )
@@ -1042,8 +1046,7 @@ function renderReviewPage() {
         </div>
         <div class="action-row no-print" style="margin-block: 18px 22px;">
           <button class="btn" data-nav="/u/${state.currentVersion.id}">חזרה ליחידה</button>
-          <button class="btn btn-soft" data-action="export-browser-pdf">ייצוא PDF בדפדפן</button>
-          <button class="btn" data-action="export-server-pdf">ייצוא PDF קנוני</button>
+          <button class="btn btn-soft" data-action="export-browser-pdf">ייצוא PDF</button>
           ${
             state.currentAttempt.status !== "submitted"
               ? `<button class="btn btn-primary" data-action="submit-attempt">הגשה סופית</button>`
@@ -1056,7 +1059,7 @@ function renderReviewPage() {
               <div class="message-banner ${state.exportResult.ok ? "" : "warn"} no-print">
                 ${
                   state.exportResult.url
-                    ? `<a href="${escapeHtml(state.exportResult.url)}" target="_blank" rel="noopener noreferrer">פתיחת קובץ ה-PDF הקנוני</a>`
+                    ? `<a href="${escapeHtml(state.exportResult.url)}" target="_blank" rel="noopener noreferrer">פתיחת קובץ ה-PDF</a>`
                     : escapeHtml(state.exportResult.message || "הפעולה הושלמה.")
                 }
               </div>
@@ -1198,9 +1201,6 @@ async function onDocumentClick(event) {
         break;
       case "export-browser-pdf":
         window.print();
-        break;
-      case "export-server-pdf":
-        await exportServerPdfAction();
         break;
       case "submit-attempt":
         await submitAttemptAction();
@@ -1439,6 +1439,7 @@ async function startAttemptAction() {
   });
   cacheAttemptId(state.currentVersion.id, state.currentAttempt.id);
   state.segmentResponses = await state.repo.getSegmentResponses(state.currentAttempt.id);
+  await ensureMcqOptionOrdersForCurrentVersion();
   state.currentSegmentIndex = findFirstIncompleteSegment(state.currentVersion, state.segmentResponses);
   render();
 }
@@ -1533,17 +1534,6 @@ async function flushAllResponses() {
   updateInlineStatuses();
 }
 
-async function exportServerPdfAction() {
-  if (!state.currentAttempt || !state.currentVersion) {
-    return;
-  }
-  await flushAllResponses();
-  const payload = compileSubmission(state.currentVersion, state.currentAttempt, state.segmentResponses);
-  const result = await state.repo.exportCanonicalPdf(payload);
-  state.exportResult = result;
-  render();
-}
-
 async function submitAttemptAction() {
   if (!state.currentAttempt || !state.currentVersion) {
     return;
@@ -1580,11 +1570,13 @@ function ensureSegmentResponse(segmentId) {
       segmentId,
       answers: {},
       checks: {},
+      optionOrders: {},
       updatedAt: ""
     };
   }
   state.segmentResponses[segmentId].answers = state.segmentResponses[segmentId].answers || {};
   state.segmentResponses[segmentId].checks = state.segmentResponses[segmentId].checks || {};
+  state.segmentResponses[segmentId].optionOrders = state.segmentResponses[segmentId].optionOrders || {};
   return state.segmentResponses[segmentId];
 }
 
@@ -1613,4 +1605,53 @@ function cacheAttemptId(versionId, attemptId) {
 
 function clearCachedAttemptId(versionId) {
   window.localStorage.removeItem(`${ATTEMPT_CACHE_PREFIX}${versionId}`);
+}
+
+function getOptionOrderForBlock(segmentId, block) {
+  if (!state.currentAttempt || block.type !== "mcq") {
+    return block.options.map((_, index) => index);
+  }
+
+  const response = ensureSegmentResponse(segmentId);
+  const savedOrder = response.optionOrders[block.id];
+  if (isValidOptionOrder(savedOrder, block.options.length)) {
+    return savedOrder;
+  }
+
+  const nextOrder = shuffleArray(block.options.map((_, index) => index));
+  response.optionOrders[block.id] = nextOrder;
+  return nextOrder;
+}
+
+function isValidOptionOrder(order, length) {
+  if (!Array.isArray(order) || order.length !== length) {
+    return false;
+  }
+  return new Set(order).size === length && order.every((value) => Number.isInteger(value) && value >= 0 && value < length);
+}
+
+async function ensureMcqOptionOrdersForCurrentVersion() {
+  if (!state.currentAttempt || !state.currentVersion) {
+    return;
+  }
+
+  const changedSegments = new Set();
+  state.currentVersion.segments.forEach((segment) => {
+    segment.blocks.forEach((block) => {
+      if (block.type !== "mcq") {
+        return;
+      }
+      const response = ensureSegmentResponse(segment.id);
+      if (!isValidOptionOrder(response.optionOrders[block.id], block.options.length)) {
+        response.optionOrders[block.id] = shuffleArray(block.options.map((_, index) => index));
+        response.updatedAt = new Date().toISOString();
+        changedSegments.add(segment.id);
+      }
+    });
+  });
+
+  for (const segmentId of changedSegments) {
+    const saved = await state.repo.saveSegmentResponse(state.currentAttempt.id, segmentId, state.segmentResponses[segmentId]);
+    state.segmentResponses[segmentId] = saved;
+  }
 }
