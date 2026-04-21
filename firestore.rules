@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthor(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /units/{unitId} {
+      allow read, delete: if isAuthor(resource.data.ownerId);
+      allow create: if isAuthor(request.resource.data.ownerId);
+      allow update: if isAuthor(resource.data.ownerId) && isAuthor(request.resource.data.ownerId);
+    }
+
+    match /publishedUnitVersions/{versionId} {
+      allow read: if resource.data.status == 'published';
+      allow create, update, delete: if request.auth != null;
+    }
+
+    match /attempts/{attemptId} {
+      allow create: if request.resource.data.attemptToken == attemptId
+        && request.resource.data.status == 'active'
+        && request.resource.data.unitVersionId is string
+        && request.resource.data.learnerName is string
+        && request.resource.data.learnerEmail is string;
+
+      allow read: if resource.data.attemptToken == attemptId;
+      allow update: if resource.data.attemptToken == attemptId
+        && resource.data.status == 'active';
+    }
+
+    match /attempts/{attemptId}/segmentResponses/{segmentId} {
+      allow read, create, update: if get(/databases/$(database)/documents/attempts/$(attemptId)).data.attemptToken == attemptId
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.status == 'active';
+    }
+  }
+}

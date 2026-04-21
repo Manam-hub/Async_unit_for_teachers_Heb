@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        direction: rtl;
+        color: #1f2d27;
+        line-height: 1.8;
+        margin: 28px;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0 0 12px;
+      }
+
+      .meta,
+      .answer,
+      .info,
+      .segment {
+        border: 1px solid #d8ddd8;
+        border-radius: 10px;
+        padding: 14px;
+        margin-block-end: 14px;
+      }
+
+      .meta {
+        background: #f6faf7;
+      }
+
+      .answer {
+        background: #fcfffd;
+      }
+
+      .empty {
+        color: #69756f;
+      }
+    </style>
+  </head>
+  <body>
+    <h1><?= submission.unit.title ?></h1>
+    <div class="meta">
+      <p><strong>סטודנט:</strong> <?= submission.learner.name ?></p>
+      <p><strong>אימייל:</strong> <?= submission.learner.email ?></p>
+      <p><strong>מזהה ניסיון:</strong> <?= submission.attempt.id ?></p>
+    </div>
+
+    <? for (var i = 0; i < submission.segments.length; i++) { ?>
+      <? var segment = submission.segments[i]; ?>
+      <div class="segment">
+        <h2><?= segment.title ?></h2>
+        <? for (var j = 0; j < segment.blocks.length; j++) { ?>
+          <? var block = segment.blocks[j]; ?>
+          <? if (block.type === "information") { ?>
+            <div class="info">
+              <?!= block.richText ?>
+            </div>
+          <? } else { ?>
+            <div class="answer">
+              <h3><?= block.prompt ?></h3>
+              <div class="<?= block.answer ? "" : "empty" ?>">
+                <?= block.answer || "לא הוזנה תשובה." ?>
+              </div>
+            </div>
+          <? } ?>
+        <? } ?>
+      </div>
+    <? } ?>
+  </body>
+</html>
