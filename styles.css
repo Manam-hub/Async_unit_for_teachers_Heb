@@ -573,6 +573,50 @@ button {
   gap: 10px;
 }
 
+.mcq-option-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text);
+  text-align: right;
+  font-weight: 500;
+}
+
+.mcq-option-button:hover {
+  border-color: rgba(14, 107, 92, 0.3);
+  background: rgba(14, 107, 92, 0.05);
+}
+
+.mcq-option-button.selected {
+  border-color: rgba(14, 107, 92, 0.38);
+  background: rgba(14, 107, 92, 0.1);
+  color: var(--accent-strong);
+}
+
+.mcq-option-button:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.mcq-option-indicator {
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(14, 107, 92, 0.35);
+  flex: 0 0 auto;
+  background: #fff;
+}
+
+.mcq-option-button.selected .mcq-option-indicator {
+  background: radial-gradient(circle, var(--accent) 0 45%, #fff 48% 100%);
+  border-color: var(--accent);
+}
+
 .mcq-submit-row {
   margin-block-start: 14px;
 }

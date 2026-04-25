@@ -11,6 +11,7 @@ window.APP_CONFIG = Object.assign(
     appsScript: {
       webAppUrl: ""
     },
+    publicAppUrl: "https://a-sync-learning-app.web.app",
     demoAuthor: {
       id: "demo-author",
       name: "מרצה לדוגמה",

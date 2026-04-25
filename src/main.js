@@ -24,6 +24,7 @@ import {
 
 const app = document.querySelector("#app");
 const ATTEMPT_CACHE_PREFIX = "galub_active_attempt_";
+const PUBLIC_APP_ORIGIN = getPublicAppOrigin();
 
 const state = {
   repo: null,
@@ -211,8 +212,43 @@ function navigate(path, replace = false) {
   handleRouteChange();
 }
 
+function getPublicAppOrigin() {
+  const configured = String(window.APP_CONFIG?.publicAppUrl || "").trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+
+  const currentOrigin = window.location.origin;
+  const hostname = window.location.hostname || "";
+  const isLocalHost =
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]" ||
+    hostname.endsWith(".local");
+
+  if (!isLocalHost) {
+    return currentOrigin;
+  }
+
+  const projectId = String(window.APP_CONFIG?.firebase?.projectId || "").trim();
+  if (projectId) {
+    return `https://${projectId}.web.app`;
+  }
+
+  const authDomain = String(window.APP_CONFIG?.firebase?.authDomain || "")
+    .trim()
+    .replace(/^https?:\/\//, "")
+    .replace(/\/+$/, "");
+  if (authDomain) {
+    return `https://${authDomain}`;
+  }
+
+  return currentOrigin;
+}
+
 function render() {
   if (state.loading) {
+    updateDocumentTitle();
     app.innerHTML = `
       <div class="app-shell">
         <div class="spinner-wrap">
@@ -230,16 +266,23 @@ function render() {
   }
 
   const studentMode = state.route.name === "student-unit" || state.route.name === "attempt-review";
+  updateDocumentTitle();
   app.innerHTML = `
     <div class="app-shell">
-      ${renderTopbar(studentMode)}
+      ${studentMode ? "" : renderTopbar(false)}
       <main class="content-wrap">
         ${renderGlobalBanners()}
         ${renderRoute()}
       </main>
-      <p class="footer-note no-print">
-        המערכת בנויה להיות ידידותית להטמעה בתוך Moodle ו-Google Sites, עם שמירה אוטומטית ו-RTL מלא.
-      </p>
+      ${
+        studentMode
+          ? ""
+          : `
+            <p class="footer-note no-print">
+              המערכת בנויה להיות ידידותית להטמעה בתוך Moodle ו-Google Sites, עם שמירה אוטומטית ו-RTL מלא.
+            </p>
+          `
+      }
     </div>
   `;
   syncEmbedHeight();
@@ -272,6 +315,29 @@ function renderTopbar(studentMode) {
       </div>
     </header>
   `;
+}
+
+function updateDocumentTitle() {
+  const suffix = "בונה יחידות לימוד אסינכרוניות";
+
+  if (state.route?.name === "attempt-review" && state.currentVersion?.title) {
+    document.title = `${state.currentVersion.title} - ${state.currentAttempt?.learnerName || "הגשה"}`
+      .replace(/\s+/g, " ")
+      .trim();
+    return;
+  }
+
+  if (state.route?.name === "student-unit" && state.currentVersion?.title) {
+    document.title = `${state.currentVersion.title} - יחידת סטודנט`;
+    return;
+  }
+
+  if (state.route?.name === "author-unit" && state.currentUnit?.title) {
+    document.title = `${state.currentUnit.title} - עריכת יחידה`;
+    return;
+  }
+
+  document.title = suffix;
 }
 
 function renderGlobalBanners() {
@@ -445,7 +511,7 @@ function renderUnitsGrid(units) {
                   <span>${unit.segments.length} מקטעים</span>
                   ${
                     unit.publishedVersionId
-                      ? `<span>קישור לסטודנט: <span class="code-badge">${window.location.origin}/u/${unit.publishedVersionId}</span><button class="btn btn-ghost" data-action="copy-link" data-copy-text="${window.location.origin}/u/${unit.publishedVersionId}" title="העתק קישור">העתק</button></span>`
+                      ? `<span>קישור לסטודנט: <span class="code-badge">${PUBLIC_APP_ORIGIN}/u/${unit.publishedVersionId}</span><button class="btn btn-ghost" data-action="copy-link" data-copy-text="${PUBLIC_APP_ORIGIN}/u/${unit.publishedVersionId}" title="העתק קישור">העתק</button></span>`
                       : ""
                   }
                 </div>
@@ -509,7 +575,7 @@ function renderAuthorEditor() {
             <span data-save-status>${state.saveStatus || "שמירה אוטומטית פעילה"}</span>
             ${
               state.currentUnit.publishedVersionId
-                ? `<span>קישור סטודנט: <span class="code-badge">${window.location.origin}/u/${state.currentUnit.publishedVersionId}</span><button class="btn btn-ghost" data-action="copy-link" data-copy-text="${window.location.origin}/u/${state.currentUnit.publishedVersionId}" title="העתק קישור">העתק</button></span>`
+                ? `<span>קישור סטודנט: <span class="code-badge">${PUBLIC_APP_ORIGIN}/u/${state.currentUnit.publishedVersionId}</span><button class="btn btn-ghost" data-action="copy-link" data-copy-text="${PUBLIC_APP_ORIGIN}/u/${state.currentUnit.publishedVersionId}" title="העתק קישור">העתק</button></span>`
                 : ""
             }
           </div>
@@ -874,7 +940,7 @@ function renderStudentUnit() {
             <button class="btn" data-action="next-student-segment" ${
               state.currentSegmentIndex === state.currentVersion.segments.length - 1 ? "disabled" : ""
             }>מקטע הבא</button>
-            <button class="btn btn-soft" data-nav="/attempt/${state.currentAttempt.id}/review">תצוגת הגשה וייצוא PDF</button>
+            <button class="btn btn-soft" data-nav="/attempt/${state.currentAttempt.id}/review">סיכום וייצוא PDF</button>
           </div>
         </div>
       </article>
@@ -927,18 +993,19 @@ function renderStudentBlock(block, segmentId, answers, readOnly) {
           ${optionOrder
             .map(
               (originalIndex) => `
-                <label class="radio-row">
-                  <input
-                    type="radio"
-                    name="block_${block.id}"
-                    value="${originalIndex}"
-                    data-response-segment-id="${segmentId}"
-                    data-response-block-id="${block.id}"
-                    ${String(responseAnswers[block.id] ?? "") === String(originalIndex) ? "checked" : ""}
-                    ${readOnly ? "disabled" : ""}
-                  />
+                <button
+                  type="button"
+                  class="mcq-option-button ${String(responseAnswers[block.id] ?? "") === String(originalIndex) ? "selected" : ""}"
+                  data-action="select-mcq-option"
+                  data-segment-id="${segmentId}"
+                  data-block-id="${block.id}"
+                  data-option-index="${originalIndex}"
+                  aria-pressed="${String(responseAnswers[block.id] ?? "") === String(originalIndex) ? "true" : "false"}"
+                  ${readOnly ? "disabled" : ""}
+                >
+                  <span class="mcq-option-indicator" aria-hidden="true"></span>
                   <span>${escapeHtml(block.options[originalIndex])}</span>
-                </label>
+                </button>
               `
             )
             .join("")}
@@ -1018,12 +1085,12 @@ function renderReviewPage() {
         </div>
         <div class="review-header">
           <div>
-            <span class="hero-kicker">תצוגת הגשה</span>
+            <span class="hero-kicker">סיכום תשובות</span>
             <h2>${escapeHtml(submission.unit.title)}</h2>
-            <p class="muted">כאן אפשר לעבור על כל התשובות, לייצא PDF, ולבצע הגשה סופית.</p>
+            <p class="muted">כאן אפשר לעבור על כל התשובות ולייצא PDF עם עותק מסודר של העבודה.</p>
           </div>
           <div class="pill-row">
-            <span class="status-badge">${state.currentAttempt.status === "submitted" ? "הוגש" : "מוכן להגשה"}</span>
+            <span class="status-badge">${state.currentAttempt.status === "submitted" ? "עותק נשמר" : "טיוטת תשובות"}</span>
             <span class="status-badge">${formatDateTime(state.currentAttempt.updatedAt)}</span>
           </div>
         </div>
@@ -1039,19 +1106,14 @@ function renderReviewPage() {
             <span>פורסמה: ${formatDate(submission.unit.publishedAt)}</span>
           </article>
           <article class="review-card">
-            <strong>ניסיון</strong>
+            <strong>מצב עבודה</strong>
             <span class="code-badge">${escapeHtml(submission.attempt.id)}</span>
-            <span>${submission.attempt.status === "submitted" ? "הוגש סופית" : "טיוטת סטודנט"}</span>
+            <span>${submission.attempt.status === "submitted" ? "עותק סופי נשמר" : "טיוטת סטודנט"}</span>
           </article>
         </div>
         <div class="action-row no-print" style="margin-block: 18px 22px;">
           <button class="btn" data-nav="/u/${state.currentVersion.id}">חזרה ליחידה</button>
           <button class="btn btn-soft" data-action="export-browser-pdf">ייצוא PDF</button>
-          ${
-            state.currentAttempt.status !== "submitted"
-              ? `<button class="btn btn-primary" data-action="submit-attempt">הגשה סופית</button>`
-              : ""
-          }
         </div>
         ${
           state.exportResult
@@ -1186,6 +1248,9 @@ async function onDocumentClick(event) {
         break;
       case "submit-mcq-answer":
         await submitMcqAnswerAction(target.dataset.segmentId, target.dataset.blockId);
+        break;
+      case "select-mcq-option":
+        selectMcqOptionAction(target.dataset.segmentId, target.dataset.blockId, target.dataset.optionIndex);
         break;
       case "set-student-segment":
         state.currentSegmentIndex = Number(target.dataset.segmentIndex);
@@ -1327,7 +1392,7 @@ async function publishUnitAction(unitId) {
   }
   state.message = {
     kind: "info",
-    text: `הגרסה פורסמה בהצלחה. קישור סטודנטים: ${window.location.origin}/u/${version.id}`
+    text: `הגרסה פורסמה בהצלחה. קישור סטודנטים: ${PUBLIC_APP_ORIGIN}/u/${version.id}`
   };
   render();
 }
@@ -1559,15 +1624,10 @@ async function submitAttemptAction() {
   }
   await flushAllResponses();
   state.currentAttempt = await state.repo.submitAttempt(state.currentAttempt.id);
-  const payload = compileSubmission(state.currentVersion, state.currentAttempt, state.segmentResponses);
-  try {
-    state.exportResult = await state.repo.finalizeSubmission(payload);
-  } catch (error) {
-    state.exportResult = {
-      ok: false,
-      message: `ההגשה נשמרה, אך קריאת Apps Script נכשלה: ${error.message}`
-    };
-  }
+  state.exportResult = {
+    ok: true,
+    message: "ההגשה נשמרה בהצלחה. אפשר לייצא PDF מהדפדפן ולשמור עותק."
+  };
   navigate(`/attempt/${state.currentAttempt.id}/review`, true);
 }
 
@@ -1597,6 +1657,21 @@ function ensureSegmentResponse(segmentId) {
   state.segmentResponses[segmentId].checks = state.segmentResponses[segmentId].checks || {};
   state.segmentResponses[segmentId].optionOrders = state.segmentResponses[segmentId].optionOrders || {};
   return state.segmentResponses[segmentId];
+}
+
+function selectMcqOptionAction(segmentId, blockId, optionIndex) {
+  if (!state.currentAttempt || state.currentAttempt.status === "submitted") {
+    return;
+  }
+
+  const response = ensureSegmentResponse(segmentId);
+  response.answers[blockId] = String(optionIndex);
+  delete response.checks[blockId];
+  response.updatedAt = new Date().toISOString();
+  state.responseSaveStatus = "שומר תשובה...";
+  updateInlineStatuses();
+  getResponseDebouncer(segmentId)();
+  render();
 }
 
 function isAuthorEditorRoute(route) {
