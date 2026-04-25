@@ -445,7 +445,7 @@ function renderUnitsGrid(units) {
                   <span>${unit.segments.length} מקטעים</span>
                   ${
                     unit.publishedVersionId
-                      ? `<span>קישור לסטודנט: <span class="code-badge">${window.location.origin}/u/${unit.publishedVersionId}</span></span>`
+                      ? `<span>קישור לסטודנט: <span class="code-badge">${window.location.origin}/u/${unit.publishedVersionId}</span><button class="btn btn-ghost" data-action="copy-link" data-copy-text="${window.location.origin}/u/${unit.publishedVersionId}" title="העתק קישור">העתק</button></span>`
                       : ""
                   }
                 </div>
@@ -509,7 +509,7 @@ function renderAuthorEditor() {
             <span data-save-status>${state.saveStatus || "שמירה אוטומטית פעילה"}</span>
             ${
               state.currentUnit.publishedVersionId
-                ? `<span>קישור סטודנט: <span class="code-badge">${window.location.origin}/u/${state.currentUnit.publishedVersionId}</span></span>`
+                ? `<span>קישור סטודנט: <span class="code-badge">${window.location.origin}/u/${state.currentUnit.publishedVersionId}</span><button class="btn btn-ghost" data-action="copy-link" data-copy-text="${window.location.origin}/u/${state.currentUnit.publishedVersionId}" title="העתק קישור">העתק</button></span>`
                 : ""
             }
           </div>
@@ -1205,6 +1205,9 @@ async function onDocumentClick(event) {
       case "submit-attempt":
         await submitAttemptAction();
         break;
+      case "copy-link":
+        copyLinkToClipboard(target.dataset.copyText);
+        break;
       default:
         break;
     }
@@ -1331,10 +1334,26 @@ async function publishUnitAction(unitId) {
 
 async function saveDraftNow() {
   if (!state.currentUnit) return;
-  state.currentUnit = normalizeUnit(state.currentUnit);
-  state.currentUnit = await state.repo.saveUnit(state.currentUnit);
-  state.saveStatus = `טיוטה נשמרה ב-${formatDateTime(state.currentUnit.updatedAt)}`;
-  render();
+  try {
+    state.currentUnit = normalizeUnit(state.currentUnit);
+    state.currentUnit = await state.repo.saveUnit(state.currentUnit);
+    state.saveStatus = `טיוטה נשמרה ב-${formatDateTime(state.currentUnit.updatedAt)}`;
+    state.message = {
+      kind: "success",
+      text: "✓ הטיוטה נשמרה בהצלחה"
+    };
+    render();
+    setTimeout(() => {
+      state.message = null;
+      render();
+    }, 3000);
+  } catch (error) {
+    state.message = {
+      kind: "error",
+      text: "שמירה נכשלה: " + error.message
+    };
+    render();
+  }
 }
 
 function addSegmentAction() {
@@ -1654,4 +1673,28 @@ async function ensureMcqOptionOrdersForCurrentVersion() {
     const saved = await state.repo.saveSegmentResponse(state.currentAttempt.id, segmentId, state.segmentResponses[segmentId]);
     state.segmentResponses[segmentId] = saved;
   }
+}
+
+function copyLinkToClipboard(text) {
+  if (!text) {
+    return;
+  }
+  
+  navigator.clipboard.writeText(text).then(() => {
+    state.message = {
+      kind: "success",
+      text: "הקישור הועתק ללוח"
+    };
+    render();
+    setTimeout(() => {
+      state.message = null;
+      render();
+    }, 3000);
+  }).catch((error) => {
+    state.message = {
+      kind: "error",
+      text: "לא היה ניתן להעתיק את הקישור: " + error.message
+    };
+    render();
+  });
 }
